@@ -1,0 +1,4 @@
+[{"name":"Biomedical Engineering","uni":"Sample University A","country":"Türkiye","field":"Engineering","lang":"English","minGpa":70,"fee":6000},
+{"name":"Computer Engineering","uni":"Sample University B","country":"Türkiye","field":"Engineering","lang":"English","minGpa":75,"fee":5000},
+{"name":"Business Administration","uni":"Sample University C","country":"Türkiye","field":"Business","lang":"Turkish","minGpa":60,"fee":3000},
+{"name":"Health Management","uni":"Sample University D","country":"Poland","field":"Health","lang":"English","minGpa":65,"fee":4000}]

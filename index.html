@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Accessia AI</title>
+<style>
+:root{--ink:#14304a;--bg:#eef3f6;--card:#fff;--line:#b9cbd8;--go:#0f6b50;--warn:#9a5700;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--ink:#e3eef6;--bg:#0f1c27;--card:#172a39;--line:#38536a;--go:#62c9a6;--warn:#f0b35c;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:24px 16px}h1,h2{font-family:Georgia,serif;line-height:1.2}h1{font-size:2.1rem}
+section{background:var(--card);border-top:4px solid var(--ink);padding:18px;margin:24px 0}
+label{display:block;margin:10px 0}input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);padding:9px;max-width:100%}
+input:not([type=checkbox]),select{width:100%}button{border-color:var(--ink);font-weight:600;cursor:pointer}
+li{margin:6px 0}.ok{color:var(--go)}.no{color:var(--warn)}
+</style></head><body><main>
+<h1>Check your documents before the university does</h1>
+<p>Accessia AI reads a photo of your diploma or transcript, points out what may be missing and helps you shortlist programmes. Prototype: programme data is sample data.</p>
+<section><h2>Document pre-check</h2>
+<label>Your name, as written on the document<input id="who"></label>
+<label>Document type<select id="type"><option>Diploma</option><option>Transcript</option></select></label>
+<label>Image (JPG or PNG)<input type="file" id="file" accept="image/png,image/jpeg"></label>
+<label><input type="checkbox" id="ok"> I agree to have this image read in my browser. It is not uploaded.</label>
+<button id="check">Check document</button><p id="status" role="status"></p><ul id="report"></ul></section>
+<section><h2>Find programmes</h2>
+<label>GPA out of 100<input id="gpa" type="number" min="0" max="100"></label>
+<label>Field<select id="field"><option value="">Any</option><option>Engineering</option><option>Business</option><option>Health</option></select></label>
+<label>Teaching language<select id="lang"><option value="">Any</option><option>English</option><option>Turkish</option></select></label>
+<button id="find">Show matches</button><ul id="matches"></ul></section>
+<section><h2>Ask the counsellor</h2><label>Your question<input id="q" maxlength="500"></label><button id="ask">Ask</button><p id="answer" role="status"></p></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const norm=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/\s+/g,' ').trim();
+const item=(list,text,cls)=>{const li=document.createElement('li');li.textContent=text;li.className=cls||'';$(list).append(li)};
+$('check').onclick=async()=>{
+ const f=$('file').files[0],who=norm($('who').value);$('report').textContent='';
+ if(!f||!who||!$('ok').checked){$('status').textContent='Add your name, choose an image and tick the consent box.';return}
+ $('check').disabled=true;$('status').textContent='Reading the document. This can take a minute the first time.';
+ try{
+  const w=await Tesseract.createWorker(['eng','tur']);const {data}=await w.recognize(f);await w.terminate();
+  const t=norm(data.text);
+  const rules=[['Your full name',who.split(' ').every(p=>t.includes(p))],
+   ['Institution name',/universit|school|lyceum|college|lise|mekteb/.test(t)],
+   ['Date or year',/(19|20)\d\d/.test(t)],
+   ['Document title',$('type').value==='Diploma'?/diploma|certificate|attestat/.test(t):/transcript|transkript|record/.test(t)],
+   ['Clear enough image',data.confidence>=70]];
+  if($('type').value==='Transcript')rules.push(['Grades or GPA',/gpa|grade|credit|ects|not /.test(t)]);
+  rules.forEach(([n,p])=>item('report',(p?'Found: ':'Please check: ')+n,p?'ok':'no'));
+  $('status').textContent='Pre-check finished. Confirm the requirements with the university.';
+ }catch(e){$('status').textContent='The image could not be read. Check your connection and try a clearer JPG or PNG.'}
+ $('check').disabled=false;
+};
+$('find').onclick=async()=>{
+ $('matches').textContent='';const g=Number($('gpa').value);
+ if(!$('gpa').value){item('matches','Enter your GPA first.','no');return}
+ try{const all=await (await fetch('programmes.json')).json();
+  const m=all.filter(p=>g>=p.minGpa&&(!$('field').value||p.field===$('field').value)&&(!$('lang').value||p.lang===$('lang').value)).sort((a,b)=>a.fee-b.fee);
+  m.forEach(p=>item('matches',`${p.name}, ${p.uni}, ${p.country}. ${p.lang}, minimum GPA ${p.minGpa}, about $${p.fee} a year.`));
+  if(!m.length)item('matches','No matches. Try another field or language.');
+ }catch(e){item('matches','Programme list could not load. Open the site through a web server, not as a file.','no')}
+};
+$('ask').onclick=async()=>{
+ $('answer').textContent='Thinking…';
+ try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:$('q').value})});
+  if(!r.ok)throw 0;$('answer').textContent=(await r.json()).answer;
+ }catch(e){$('answer').textContent='The counsellor is not available yet. It works after the server function is deployed.'}
+};
+</script></body></html>
